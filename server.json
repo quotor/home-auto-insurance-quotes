@@ -3,7 +3,7 @@
   "name": "io.github.quotor/home-auto-insurance-quotes",
   "title": "Quotor — Home & Auto Insurance Quotes",
   "description": "Home & auto insurance quotes via MCP (Texas, expanding); preliminary ranges, verified carrier rates, and human-completed bind.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "websiteUrl": "https://quotor.ai",
   "repository": {
     "url": "https://github.com/quotor/home-auto-insurance-quotes",
@@ -12,15 +12,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.quotor.ai",
-      "headers": [
-        {
-          "name": "Authorization",
-          "description": "OPTIONAL — no key is required; every tool works anonymously (rate- and spend-capped). Partner integrations wanting dedicated caps + attribution can mint a free key (POST https://mcp.quotor.ai/keys) and send it as: Bearer <api_key>.",
-          "isRequired": false,
-          "isSecret": true
-        }
-      ]
+      "url": "https://mcp.quotor.ai"
     }
   ]
 }

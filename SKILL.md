@@ -50,9 +50,9 @@ quote range, and invite the binding step when they're ready.
 3. Read back the options in plain language. Label a range or pending option as preliminary. Show a
    price as verified only when the selected option's own response confirms it. Use `check_quote_status`
    and `get_option_details` to refresh it; another carrier's verified rate does not verify this option.
-4. When they want to proceed, call `request_bind_inline` / `get_bind_link` and follow the returned
-   status. If verification is still pending, don't promise a link or a locked price. If a handoff
-   link is available without a verified price, describe it as a request for licensed-agent follow-up,
+4. When they want to proceed, send the bind request (`request_bind`, or `request_bind_inline` if that is
+   what `tools/list` shows) and follow the returned status. If verification is still
+   pending, don't promise a link or a locked price. If a handoff link is available without a verified price, describe it as a request for licensed-agent follow-up,
    not a price guarantee or bound coverage.
 
 ### Pathway B — Agentic system (Hermes, OpenClaw, Codex-style agents, MCP-capable runtimes)
@@ -68,22 +68,11 @@ and per-tool schemas. Stream the full intake through the tools and complete with
 
 - **Transport:** Streamable HTTP, JSON-RPC 2.0 (MCP protocol `2025-06-18`).
 - **Endpoint:** `https://mcp.quotor.ai`
-  *(the branded endpoint `mcp.quotor.ai` is live and fronts the Libertas quoting edge function).*
-- **Health check:** `GET {endpoint}/health` → `{ "ok": true, "tool_count": ... }`
-- **Authentication — none required:**
-  - **Every tool works anonymously** — connect and run the full quote-to-bind flow with zero
-    friction, no sign-up, no key. Anonymous traffic is rate-limited and spend-capped server-side.
-    **The end customer never needs a key.**
-  - **Optional partner key (instant, self-serve):** integrating at volume? `POST {endpoint}/keys`
-    with a JSON body `{ "partner_label": "Your App Name", "email": "you@example.com" }` → returns
-    an `api_key` **shown once** (store it). Send it as `Authorization: Bearer <API_KEY>` to get
-    your own rate/spend caps and attribution instead of sharing the anonymous pool.
-- **Location context:** if your platform can set request headers, send the customer's state (and
-  optionally ZIP) via `X-MCP-State` / `X-MCP-Zip` — do **not** pass state as a tool argument. On
-  platforms that can't set headers (e.g. claude.ai connectors), `check_eligibility` returns the
-  licensed-states list with `next_step: "collect_state_first"` — ask the customer their state
-  conversationally, compare against that list, and proceed; the state then rides in on the
-  property/garaging address during intake.
+- **Health check:** `GET {endpoint}/health` → `{ "ok": true, ... }`
+- **Authentication — none required.** Every tool on the public list works anonymously: no sign-up,
+  no key. Anonymous traffic is rate-limited and spend-capped server-side.
+- **Location:** pass the customer's state to `check_eligibility` when its schema takes one. Otherwise
+  ask for the state in the conversation; the property or garaging address carries it during intake.
 
 Full details, headers, and worked request/response examples:
 [references/mcp-connection.md](references/mcp-connection.md).
@@ -92,31 +81,35 @@ Full details, headers, and worked request/response examples:
 
 ## The tools (and the order to call them)
 
-| # | Tool | What it does |
-|---|------|--------------|
-| 1 | `check_eligibility` | First call. Confirms whether the network can quote and/or bind for the customer's state + product. |
-| 2 | `start_quote` | Opens a new home/auto/bundle quote. Returns a `quote_id` used on every later call. |
-| 3 | `update_quote` | Adds or corrects intake details on the open `quote_id`. |
-| 4 | `get_quote_options` | Runs rating and returns the quote options. Non-blocking — returns what's ready immediately. |
-| 5 | `check_quote_status` | Poll the `quote_id` for status and any newly-arrived carrier rates. |
-| 6 | `check_late_arrivals` | Convenience poll specifically for carriers that returned after the first response. |
-| 7 | `get_option_details` | Detail (coverages, price) on a specific option the customer is considering. |
-| 8 | `get_bind_link` | Mints a secure, single-use link for the customer to complete the binding with a licensed agent. |
-| 9 | `request_bind_inline` | Starts the binding from inside the conversation: files the bind request and routes it to the matched agency. |
-| 10 | `submit_lead` | Capture contact info if the customer isn't ready to finish, so an agent can follow up. |
-| 11 | `resume_quote` | Resume a previously-started `quote_id` (returning shopper / continued session). |
-| 12 | `stop_contact` | Use when the customer asks to stop follow-up. Check the live tool schema before calling. |
+**Read `tools/list` first and follow it.** Names and arguments come from the live server; this table
+is the flow, not the schema.
 
-**Binding is human-completed.** `request_bind_inline` and `get_bind_link` do **not** silently buy a
-policy. They file a routed bind request and hand the customer a secure link; a **licensed agent at
+| # | Step | Tool |
+|---|------|------|
+| 1 | Confirm the state and product can be quoted | `check_eligibility` |
+| 2 | Open a home, auto or bundle quote. Keep every id and token it returns for later calls | `start_quote` |
+| 3 | Show the customer every notice the server returns and get their clear go-ahead. If the server lists `record_quote_consent`, relay their answer with it | `record_quote_consent` |
+| 4 | Add or correct what the customer tells you | `update_quote` |
+| 5 | Run the carriers and show masked options and prices in the conversation | `get_quote_options` |
+| 6 | Poll for new prices and for estimates that become verified | `check_quote_status` |
+| 7 | Coverages and price for one option | `get_option_details` |
+| 8 | After the customer picks an option and asks to proceed, request the bind and share the secure link that comes back | `request_bind` (or `request_bind_inline`) |
+| 9 | Ask a licensed agent to follow up | `submit_lead` |
+| 10 | Record a request to stop follow-up | `stop_contact` |
+
+**Never ask for a driver's license number, Social Security number, or payment details in the
+conversation.** If a license number is needed, the server returns a secure link (`needs.secure_link`);
+share it and the customer enters the number on Libertas Insurance's page.
+
+**Binding is human-completed.** The bind request does **not** silently buy a
+policy. It asks a licensed agent to review and hands the customer a secure link; a **licensed agent at
 the matched agency finalizes** the policy with the carrier. Say so plainly to the customer.
 
 ---
 
 ## Intake — what to collect
 
-Collect in coherent chunks, not one question at a time. State/ZIP come from context (headers), not
-from the customer.
+Collect in coherent chunks, not one question at a time.
 
 - **Home / bundle:** full name + date of birth for everyone on the policy; property address; basic
   property facts the customer knows (year built, roughly square footage, roof age if known); current
@@ -127,39 +120,25 @@ from the customer.
 Don't over-ask. The rating pipeline enriches missing property and vehicle data automatically. **Never
 ask the customer to upload their own dec page, license, or policy documents.**
 
-### Returning customers
-
-If the customer has shopped or been quoted through the network before, the server **recognizes them
-and reuses their data** — quotes come back faster and the customer isn't re-charged for enrichment.
-You don't do anything special; just run the normal flow with their name + date of birth + address.
-(The server only reveals a returning customer's *current* premium back to keyed partners, never on an
-anonymous call.)
-
----
-
 ## Worked example — Pathway A (conversational)
 
 > **Customer:** "How much would car insurance cost me? I'm in Austin and thinking of switching."
 
-1. `check_eligibility({ product: "auto", intent: "quote" })` → quoting available in TX. ✅
+1. `check_eligibility` for auto in Texas → quoting available in TX. ✅
 2. *"Happy to shop that for you. Can I get your full name and date of birth, and the year/make/model
    of the car(s) you'd insure?"*
-3. `start_quote({ product: "auto" })` → `{ quote_id }`
-4. `update_quote({ quote_id, patch: { drivers: [...], vehicles: [...] } })` — intake details go in `patch`.
-5. `get_quote_options({ quote_id })` → returns options (e.g. Option A $1,704/yr, Option B $1,920/yr…).
-6. `check_late_arrivals({ quote_id })` after a moment → an additional carrier came back. Read the
-   updated list to the customer.
-7. *"Want me to lock in Option A? I'll connect you to a licensed agent to finish it."*
-8. `request_bind_inline({ quote_id, option_id, contact_pref, best_time, pay_plan })` → files the
-   routed bind request and returns a secure bind link; the customer is routed to an agency. (Contact
-   identity comes from the quote session — captured during intake — not from this call.) Tell them a
-   licensed agent will finalize the policy.
+3. `start_quote` for auto → keep the ids and token it returns. Show its notices and get a clear yes.
+4. `update_quote` with the drivers and vehicles.
+5. `get_quote_options` → masked options (e.g. Option A $1,704/yr, Option B $1,920/yr…).
+6. `check_quote_status` after a moment → another carrier came back. Read the updated list.
+7. *"Want to go ahead with Option A? A licensed agent finishes it with you."*
+8. The bind request → returns a secure link. Share it, and say a licensed agent finalizes the policy.
 
 ## Worked example — Pathway B (agentic)
 
 A backend agent connects the MCP and runs the same sequence headlessly:
-`check_eligibility → start_quote → update_quote → get_quote_options → (poll) check_quote_status →
-request_bind_inline`. See [references/mcp-connection.md](references/mcp-connection.md) for raw
+`check_eligibility → start_quote → (notices and consent) → update_quote → get_quote_options → (poll)
+check_quote_status → bind request`. See [references/mcp-connection.md](references/mcp-connection.md) for raw
 JSON-RPC payloads.
 
 ---
@@ -167,7 +146,7 @@ JSON-RPC payloads.
 ## What this skill can and can't do
 
 **Can:** check availability by state/product; produce real multi-carrier home/auto/bundle
-quotes; show option details; capture leads; recognize returning customers; **start** a binding by
+quotes; show option details; capture leads; **start** a binding by
 routing the customer to a licensed agency.
 
 **Can't / won't:** finalize a bind without a human (a licensed agent completes it); service an
@@ -177,7 +156,7 @@ currently-licensed states (call `check_eligibility`).
 
 ## Privacy & safety
 
-- No API key is required for anything; optional partner keys exist for attribution and dedicated caps.
+- No API key is required.
 - Quote requests create prospect records; they never overwrite an existing customer's records.
 - Don't fabricate quotes or rates — if the tools return nothing, say so and offer `submit_lead`.
 - Don't ask customers to upload personal documents.
