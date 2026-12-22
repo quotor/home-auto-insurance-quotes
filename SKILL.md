@@ -51,8 +51,8 @@ quote range, and invite the binding step when they're ready.
    price as verified only when the selected option's own response confirms it. Use `check_quote_status`
    and `get_option_details` to refresh it; another carrier's verified rate does not verify this option.
 4. When they want to proceed, send the bind request (`request_bind`, or `request_bind_inline` if that is
-   what `tools/list` shows) and follow the returned status. If verification is still pending, don't promise a link or a locked price. If a handoff
-   link is available without a verified price, describe it as a request for licensed-agent follow-up,
+   what `tools/list` shows) and follow the returned status. If verification is still
+   pending, don't promise a link or a locked price. If a handoff link is available without a verified price, describe it as a request for licensed-agent follow-up,
    not a price guarantee or bound coverage.
 
 ### Pathway B — Agentic system (Hermes, OpenClaw, Codex-style agents, MCP-capable runtimes)
@@ -68,8 +68,7 @@ and per-tool schemas. Stream the full intake through the tools and complete with
 
 - **Transport:** Streamable HTTP, JSON-RPC 2.0 (MCP protocol `2025-06-18`).
 - **Endpoint:** `https://mcp.quotor.ai`
-  *(the branded endpoint `mcp.quotor.ai` is live and fronts the Libertas quoting edge function).*
-- **Health check:** `GET {endpoint}/health` → `{ "ok": true, "tool_count": ... }`
+- **Health check:** `GET {endpoint}/health` → `{ "ok": true, ... }`
 - **Authentication — none required.** Every tool on the public list works anonymously: no sign-up,
   no key. Anonymous traffic is rate-limited and spend-capped server-side.
 - **Location:** pass the customer's state to `check_eligibility` when its schema takes one. Otherwise
@@ -110,8 +109,7 @@ the matched agency finalizes** the policy with the carrier. Say so plainly to th
 
 ## Intake — what to collect
 
-Collect in coherent chunks, not one question at a time. State/ZIP come from context (headers), not
-from the customer.
+Collect in coherent chunks, not one question at a time.
 
 - **Home / bundle:** full name + date of birth for everyone on the policy; property address; basic
   property facts the customer knows (year built, roughly square footage, roof age if known); current
@@ -126,7 +124,7 @@ ask the customer to upload their own dec page, license, or policy documents.**
 
 > **Customer:** "How much would car insurance cost me? I'm in Austin and thinking of switching."
 
-1. `check_eligibility({ product: "auto", intent: "quote" })` → quoting available in TX. ✅
+1. `check_eligibility` for auto in Texas → quoting available in TX. ✅
 2. *"Happy to shop that for you. Can I get your full name and date of birth, and the year/make/model
    of the car(s) you'd insure?"*
 3. `start_quote` for auto → keep the ids and token it returns. Show its notices and get a clear yes.
