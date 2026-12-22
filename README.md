@@ -47,10 +47,6 @@ home-auto-insurance-quotes/
 - **Auth: none required.** All tools work anonymously — connect and quote, no sign-up, no key
   (anonymous traffic is rate-limited and spend-capped server-side). **End customers never need a
   key.**
-- **Optional partner key (instant, self-serve):** integrating at volume? `POST <endpoint>/keys`
-  with `{ "partner_label": "...", "email": "..." }` → returns an `api_key` shown once. Send it as
-  `Authorization: Bearer <api_key>` to give your integration its own rate/spend caps and
-  attribution instead of sharing the anonymous pool.
 
 **Add it to your MCP client** (claude.ai custom connectors, Claude Desktop, Cursor, VS Code, or any
 Streamable-HTTP MCP client) — no headers needed:
@@ -77,16 +73,16 @@ See [references/mcp-connection.md](references/mcp-connection.md) for the full ha
   existing policies, and cannot finalize a bind without a licensed human. A bind request is a routed
   handoff, not an automated purchase.
 - **Rate- and spend-capped:** anonymous traffic draws per-IP and per-quote budgets under a hard
-  daily spend ceiling; optional partner keys carry their own caps — no single caller can run up cost.
+  daily spend ceiling, so no single caller can run up cost.
 - **Every call logged**; anomalous usage (auth-failure spikes, off-hours surges) is monitored.
 - **Customer data is protected:** quotes create prospect records and never overwrite existing
-  customers; a returning customer's current premium is only ever returned to an authenticated
-  partner, never on an anonymous call.
+  customers. Driver's license numbers, Social Security numbers and payment details are never asked
+  for in chat.
 
 ## Status
 
 Live. The MCP is deployed in production — rate and spend caps and full audit logging are in force;
-API keys are optional (partner attribution + dedicated caps). Coverage is Texas today (home, auto,
+no API key is needed. Coverage is Texas today (home, auto,
 bundles; other lines via lead capture), expanding nationally; always call `check_eligibility` first.
 
 ## License
