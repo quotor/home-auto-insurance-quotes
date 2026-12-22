@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.quotor/home-auto-insurance-quotes",
   "title": "Quotor — Home & Auto Insurance Quotes",
-  "description": "Home & auto insurance quotes via MCP (Texas, expanding); preliminary ranges, verified carrier rates, and human-completed bind.",
+  "description": "Texas home & auto insurance quotes in chat; a licensed agent reviews every request to buy.",
   "version": "0.4.0",
   "websiteUrl": "https://quotor.ai",
   "repository": {
